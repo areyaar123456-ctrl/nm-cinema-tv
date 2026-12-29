@@ -46,22 +46,23 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleTvDebug --no-daemon
-          cp app/build/outputs/apk/tv/debug/app-tv-debug.apk "$GITHUB_WORKSPACE/NM-Cinema-TV-2.0.0.apk"
+          cp app/build/outputs/apk/tv/debug/app-tv-debug.apk "$GITHUB_WORKSPACE/NM-Cinema-TV-2.0.1.apk"
+          cp app/build/outputs/apk/tv/debug/app-tv-debug.apk "$GITHUB_WORKSPACE/NM-Cinema-TV.apk"
           cd "$GITHUB_WORKSPACE"
-          sha256sum NM-Cinema-TV-2.0.0.apk | tee NM-Cinema-TV-2.0.0.apk.sha256
-          ls -lh NM-Cinema-TV-2.0.0.apk
+          sha256sum NM-Cinema-TV-2.0.1.apk NM-Cinema-TV.apk | tee NM-Cinema-TV-2.0.1.apk.sha256
+          ls -lh NM-Cinema-TV-2.0.1.apk NM-Cinema-TV.apk
 
       - name: Publish public GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v2.0.0-tv"
+          TAG="v2.0.1-tv"
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            gh release upload "$TAG" NM-Cinema-TV-2.0.0.apk NM-Cinema-TV-2.0.0.apk.sha256 --clobber --repo "${{ github.repository }}"
+            gh release upload "$TAG" NM-Cinema-TV-2.0.1.apk NM-Cinema-TV.apk NM-Cinema-TV-2.0.1.apk.sha256 --clobber --repo "${{ github.repository }}"
           else
-            gh release create "$TAG" NM-Cinema-TV-2.0.0.apk NM-Cinema-TV-2.0.0.apk.sha256 \
-              --title "NM Cinema TV 2.0.0 (Fire Stick & Android TV)" \
-              --notes "APK for Amazon Fire Stick & Android TV (minSdk 24, Fire OS 6/7/8, Android TV 7.0+). Direct Downloader URL: https://github.com/${{ github.repository }}/releases/latest/download/NM-Cinema-TV-2.0.0.apk" \
+            gh release create "$TAG" NM-Cinema-TV-2.0.1.apk NM-Cinema-TV.apk NM-Cinema-TV-2.0.1.apk.sha256 \
+              --title "NM Cinema TV 2.0.1 (Crash + Sidebar Overlap Fix)" \
+              --notes "Fixes ranked-shelf ClassCastException crash, sidebar/search clipping overlap, and low-RAM image cache OOM guard. Direct stable Downloader URL: https://github.com/${{ github.repository }}/releases/latest/download/NM-Cinema-TV.apk" \
               --latest \
               --repo "${{ github.repository }}"
           fi

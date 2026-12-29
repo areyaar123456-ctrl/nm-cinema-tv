@@ -26,7 +26,11 @@ final class Ui {
     final float density;
     final int width, height;
     private final ExecutorService loaders = Executors.newFixedThreadPool(6);
-    private final LruCache<String, Bitmap> cache = new LruCache<>(40 * 1024 * 1024) {
+    private static int imageCacheSize() {
+        long maxBytes = Runtime.getRuntime().maxMemory();
+        return (int) Math.min(20L * 1024 * 1024, Math.max(6L * 1024 * 1024, maxBytes / 8));
+    }
+    private final LruCache<String, Bitmap> cache = new LruCache<>(imageCacheSize()) {
         protected int sizeOf(String key, Bitmap bmp) { return bmp.getAllocationByteCount(); }
     };
 
@@ -251,7 +255,7 @@ final class Ui {
                     if (opt.outWidth < 1 || opt.outHeight < 1 || opt.outWidth > 4096 || opt.outHeight > 4096) return;
                     opt.inJustDecodeBounds = false;
                     opt.inSampleSize = 1;
-                    while (Math.max(opt.outWidth, opt.outHeight) / opt.inSampleSize > (large ? 1440 : 680)) opt.inSampleSize *= 2;
+                    while (Math.max(opt.outWidth, opt.outHeight) / opt.inSampleSize > (large ? 1280 : 512)) opt.inSampleSize *= 2;
                     result = BitmapFactory.decodeByteArray(data, 0, data.length, opt);
                     if (result == null) return;
                     cache.put(key, result);
@@ -264,6 +268,8 @@ final class Ui {
                         v.animate().alpha(1f).setDuration(220).start();
                     }
                 });
+            } catch (OutOfMemoryError oom) {
+                cache.evictAll();
             } catch (IOException | RuntimeException ignored) { /* Keep bundled dusk artwork. */ }
         });
     }

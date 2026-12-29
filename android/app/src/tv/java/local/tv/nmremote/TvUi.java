@@ -105,12 +105,16 @@ final class TvUi {
         card.setOnFocusChangeListener((v, hasFocus) -> {
             ring.setVisibility(hasFocus ? View.VISIBLE : View.INVISIBLE);
             v.animate().cancel();
+            View parent = v.getParent() instanceof View p ? p : null;
             if (hasFocus) {
-                v.bringToFront();
+                if (parent != null) parent.setTranslationZ(u.d(12));
                 v.setElevation(u.d(12));
+                v.setTranslationZ(u.d(12));
                 v.animate().scaleX(scale).scaleY(scale).setDuration(140).start();
             } else {
+                if (parent != null) parent.setTranslationZ(0);
                 v.setElevation(0);
+                v.setTranslationZ(0);
                 v.animate().scaleX(1f).scaleY(1f).setDuration(130).start();
             }
         });
