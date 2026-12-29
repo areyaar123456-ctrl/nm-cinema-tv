@@ -1,0 +1,67 @@
+name: Build & Release NM Cinema TV APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release-tv-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout nm-cinema-tv
+        uses: actions/checkout@v4
+        with:
+          path: overlay
+
+      - name: Fetch upstream assets and Gradle wrapper
+        run: |
+          git clone --depth 1 https://github.com/araj3539/NM-Remote.git work
+          rm -rf work/android/app/src/main/java/local/tv/nmremote/AppUpdates.java \
+                 work/android/app/src/main/java/local/tv/nmremote/Discovery.java \
+                 work/android/app/src/main/java/local/tv/nmremote/MainActivity.java \
+                 work/android/app/src/main/java/local/tv/nmremote/PlayerControls.java \
+                 work/android/app/src/main/java/local/tv/nmremote/UpdateFeed.java \
+                 work/android/app/src/main/java/local/tv/nmremote/WatchActivity.java \
+                 work/android/app/src/test \
+                 work/android/gradle.properties \
+                 work/android/app/src/main/AndroidManifest.xml
+          cp -r overlay/android/. work/android/
+          printf 'android.useAndroidX=true\norg.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8\n' > work/android/gradle.properties
+          mkdir -p work/android/app/src/tv/res/drawable-nodpi
+          python3 overlay/scripts/generate_tv_banner.py work/android/app/src/tv/res/drawable-nodpi/tv_banner.png
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build TV APK
+        working-directory: work/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleTvDebug --no-daemon
+          cp app/build/outputs/apk/tv/debug/app-tv-debug.apk "$GITHUB_WORKSPACE/NM-Cinema-TV-2.0.0.apk"
+          cd "$GITHUB_WORKSPACE"
+          sha256sum NM-Cinema-TV-2.0.0.apk | tee NM-Cinema-TV-2.0.0.apk.sha256
+          ls -lh NM-Cinema-TV-2.0.0.apk
+
+      - name: Publish public GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v2.0.0-tv"
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" NM-Cinema-TV-2.0.0.apk NM-Cinema-TV-2.0.0.apk.sha256 --clobber --repo "${{ github.repository }}"
+          else
+            gh release create "$TAG" NM-Cinema-TV-2.0.0.apk NM-Cinema-TV-2.0.0.apk.sha256 \
+              --title "NM Cinema TV 2.0.0 (Fire Stick & Android TV)" \
+              --notes "APK for Amazon Fire Stick & Android TV (minSdk 24, Fire OS 6/7/8, Android TV 7.0+). Direct Downloader URL: https://github.com/${{ github.repository }}/releases/latest/download/NM-Cinema-TV-2.0.0.apk" \
+              --latest \
+              --repo "${{ github.repository }}"
+          fi
