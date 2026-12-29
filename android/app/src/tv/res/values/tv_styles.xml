@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.Tv" parent="android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:colorBackground">#000000</item>
+        <item name="android:colorAccent">#E50914</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:alertDialogTheme">@style/Theme.CinemaDialog</item>
+    </style>
+</resources>

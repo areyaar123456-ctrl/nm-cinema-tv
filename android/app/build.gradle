@@ -1,0 +1,34 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'local.tv.nmremote'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'local.tv.nmremote.cinematv'
+        minSdk 24
+        targetSdk 35
+        versionCode 10
+        versionName '2.0.0-tv'
+    }
+    flavorDimensions 'device'
+    productFlavors {
+        tv {
+            dimension 'device'
+            applicationId 'local.tv.nmremote.cinematv'
+            minSdk 24
+            versionName '2.0.0-tv'
+        }
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.recyclerview:recyclerview:1.4.0'
+    implementation 'androidx.media3:media3-exoplayer:1.6.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.6.1'
+    implementation 'androidx.media3:media3-ui:1.6.1'
+}
