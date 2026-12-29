@@ -56,8 +56,9 @@ public final class TvSearchActivity extends Activity {
 
         LinearLayout root = u.stack(false);
         root.setBackgroundColor(BG);
-        u.pad(root, 32, 22, 32, 20);
-        TvUi.unclip(root);
+        u.pad(root, 32, 22, 32, 16);
+        root.setClipChildren(true);
+        root.setClipToPadding(true);
 
         LinearLayout top = u.stack(true);
         TvUi.unclip(top);
@@ -163,8 +164,9 @@ public final class TvSearchActivity extends Activity {
         grid = new RecyclerView(this);
         grid.setLayoutManager(new GridLayoutManager(this, 4));
         grid.setItemAnimator(null);
-        TvUi.unclip(grid);
-        u.pad(grid, 4, 6, 4, 24);
+        grid.setClipChildren(true);
+        grid.setClipToPadding(false);
+        u.pad(grid, 10, 12, 10, 24);
         adapter = buildAdapter();
         grid.setAdapter(adapter);
         root.addView(grid, new LinearLayout.LayoutParams(M, 0, 1));
@@ -185,7 +187,7 @@ public final class TvSearchActivity extends Activity {
             try {
                 List<Integer> found = service.providers();
                 handler.post(() -> {
-                    if (isDestroyed() || found.isEmpty()) return;
+                    if (isDestroyed() || found.isEmpty() || found.equals(providers)) return;
                     providers = found;
                     renderFilters();
                 });
@@ -309,6 +311,7 @@ public final class TvSearchActivity extends Activity {
                 u.pad(slot, 6, 8, 6, 12);
 
                 LinearLayout card = u.stack(false);
+                card.setTag("card");
                 TvUi.unclip(card);
 
                 FrameLayout box = new FrameLayout(TvSearchActivity.this);
@@ -342,7 +345,7 @@ public final class TvSearchActivity extends Activity {
             }
             @Override public void onBindViewHolder(RecyclerView.ViewHolder h, int pos) {
                 Item item = merged.get(pos);
-                LinearLayout card = (LinearLayout) ((ViewGroup) h.itemView).getChildAt(0);
+                LinearLayout card = h.itemView.findViewWithTag("card");
                 ImageView art = card.findViewWithTag("art");
                 FrameLayout badgeSlot = card.findViewWithTag("badge");
                 View ring = card.findViewWithTag("ring");

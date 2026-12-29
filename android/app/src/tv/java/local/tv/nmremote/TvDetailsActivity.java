@@ -37,7 +37,7 @@ public final class TvDetailsActivity extends Activity {
     private final List<Item> displayedEpisodes = new ArrayList<>();
     private boolean loadingEpisodes = false;
     private boolean openingStream = false;
-    private int activeTab = 0; // 0 = Episodes, 1 = More Like This
+    private int activeTab = 0;
 
     private FrameLayout root;
     private ScrollView scroll;
@@ -64,15 +64,18 @@ public final class TvDetailsActivity extends Activity {
 
         root = new FrameLayout(this);
         root.setBackgroundColor(BG);
-        TvUi.unclip(root);
+        root.setClipChildren(true);
+        root.setClipToPadding(true);
 
         scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setFillViewport(true);
-        TvUi.unclip(scroll);
+        scroll.setClipChildren(true);
+        scroll.setClipToPadding(true);
 
         contentHost = new FrameLayout(this);
-        TvUi.unclip(contentHost);
+        contentHost.setClipChildren(true);
+        contentHost.setClipToPadding(false);
         scroll.addView(contentHost, M, W);
         root.addView(scroll, M, M);
 
@@ -103,6 +106,9 @@ public final class TvDetailsActivity extends Activity {
         loadingOverlay = new FrameLayout(this);
         loadingOverlay.setBackgroundColor(0xAA000000);
         loadingOverlay.setVisibility(View.GONE);
+        loadingOverlay.setClickable(true);
+        loadingOverlay.setFocusable(true);
+        loadingOverlay.setElevation(u.d(40));
         LinearLayout card = u.stack(false);
         card.setGravity(Gravity.CENTER);
         card.setBackground(u.roundStroke(PLATE, LINE, 1f, 14));
@@ -181,10 +187,11 @@ public final class TvDetailsActivity extends Activity {
         boolean isSeries = !detail.episodes().isEmpty() || !detail.seasons().isEmpty();
 
         LinearLayout page = u.stack(false);
-        TvUi.unclip(page);
+        page.setClipChildren(true);
+        page.setClipToPadding(false);
 
         FrameLayout hero = new FrameLayout(this);
-        TvUi.unclip(hero);
+        hero.setClipChildren(true);
         ImageView art = TvUi.tvCover(u, 0);
         art.setBackground(null);
         hero.addView(art, M, M);
@@ -302,7 +309,8 @@ public final class TvDetailsActivity extends Activity {
         page.addView(hero, M, u.d(330));
 
         LinearLayout body = u.stack(false);
-        TvUi.unclip(body);
+        body.setClipChildren(true);
+        body.setClipToPadding(false);
         u.pad(body, 36, 8, 36, 40);
 
         if (isSeries || !detail.suggestions().isEmpty()) {
@@ -318,7 +326,9 @@ public final class TvDetailsActivity extends Activity {
             TvUi.unclip(seasonRow);
             android.widget.HorizontalScrollView hsv = new android.widget.HorizontalScrollView(this);
             hsv.setHorizontalScrollBarEnabled(false);
-            TvUi.unclip(hsv);
+            hsv.setClipChildren(true);
+            hsv.setClipToPadding(false);
+            u.pad(hsv, 4, 6, 16, 6);
             hsv.addView(seasonRow, W, W);
             body.addView(hsv, M, W);
             u.space(body, 12);
@@ -342,7 +352,9 @@ public final class TvDetailsActivity extends Activity {
             episodeList.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.VERTICAL, false));
             episodeList.setNestedScrollingEnabled(false);
             episodeList.setItemAnimator(null);
-            TvUi.unclip(episodeList);
+            episodeList.setClipChildren(true);
+            episodeList.setClipToPadding(false);
+            u.pad(episodeList, 8, 8, 8, 12);
             episodeAdapter = buildEpisodeAdapter();
             episodeList.setAdapter(episodeAdapter);
             body.addView(episodeList, M, W);
@@ -353,7 +365,9 @@ public final class TvDetailsActivity extends Activity {
             suggestList.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
             suggestList.setNestedScrollingEnabled(false);
             suggestList.setItemAnimator(null);
-            TvUi.unclip(suggestList);
+            suggestList.setClipChildren(true);
+            suggestList.setClipToPadding(false);
+            u.pad(suggestList, 8, 12, 24, 14);
             suggestList.setAdapter(buildSuggestionsAdapter(detail.suggestions()));
             body.addView(suggestList, M, W);
         }
@@ -585,6 +599,7 @@ public final class TvDetailsActivity extends Activity {
                 row.addView(textCol, new LinearLayout.LayoutParams(0, W, 1));
 
                 cardFrame.addView(row, M, W);
+                cardFrame.setTag("card");
                 View ring = new View(TvDetailsActivity.this);
                 ring.setTag("ring");
                 cardFrame.addView(ring, M, M);
@@ -594,7 +609,7 @@ public final class TvDetailsActivity extends Activity {
             }
             @Override public void onBindViewHolder(RecyclerView.ViewHolder h, int pos) {
                 Item ep = displayedEpisodes.get(pos);
-                FrameLayout cardFrame = (FrameLayout) ((ViewGroup) h.itemView).getChildAt(0);
+                FrameLayout cardFrame = h.itemView.findViewWithTag("card");
                 ImageView art = cardFrame.findViewWithTag("art");
                 FrameLayout stripBox = cardFrame.findViewWithTag("strip");
                 TextView title = cardFrame.findViewWithTag("title");
@@ -636,6 +651,7 @@ public final class TvDetailsActivity extends Activity {
                 u.pad(slot, 0, 8, 14, 12);
 
                 LinearLayout card = u.stack(false);
+                card.setTag("card");
                 TvUi.unclip(card);
                 FrameLayout box = new FrameLayout(TvDetailsActivity.this);
                 ImageView art = TvUi.tvCover(u, 9);
@@ -655,7 +671,7 @@ public final class TvDetailsActivity extends Activity {
             }
             @Override public void onBindViewHolder(RecyclerView.ViewHolder h, int pos) {
                 Item sug = items.get(pos);
-                LinearLayout card = (LinearLayout) ((ViewGroup) h.itemView).getChildAt(0);
+                LinearLayout card = h.itemView.findViewWithTag("card");
                 ImageView art = card.findViewWithTag("art");
                 View ring = card.findViewWithTag("ring");
                 TextView name = card.findViewWithTag("name");

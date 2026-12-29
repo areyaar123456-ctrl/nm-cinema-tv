@@ -58,7 +58,7 @@ public final class TvPlayerActivity extends Activity {
     private SeekBar seekBar;
     private TextView playPauseBtn, audioBtn, ccBtn, fitBtn, speedBtn, epBtn, nextBtn;
     private LinearLayout upNextBanner;
-    private TextView upNextText;
+    private TextView upNextText, upNextPlayBtn;
 
     private final Runnable stable = () -> retries = 0;
     private final Runnable hideHud = () -> {
@@ -98,7 +98,11 @@ public final class TvPlayerActivity extends Activity {
     static MediaItem buildMediaItem(Video video, String title) {
         MediaItem.Builder item = new MediaItem.Builder().setUri(video.url())
             .setMediaMetadata(new MediaMetadata.Builder().setTitle(title).build());
-        String path = java.net.URI.create(video.url()).getPath().toLowerCase(Locale.ROOT);
+        String path = "";
+        try {
+            String raw = java.net.URI.create(video.url()).getPath();
+            if (raw != null) path = raw.toLowerCase(Locale.ROOT);
+        } catch (IllegalArgumentException ignored) {}
         if (!path.endsWith(".mp4") && !path.endsWith(".webm")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
         return item.build();
     }
@@ -270,12 +274,12 @@ public final class TvPlayerActivity extends Activity {
         u.space(upNextBanner, 12);
 
         LinearLayout row = u.stack(true);
-        TextView playNow = TvUi.tvButton(u, "Play Now", R.drawable.ic_play,
+        upNextPlayBtn = TvUi.tvButton(u, "Play Now", R.drawable.ic_play,
             WHITE, WHITE, BLACK, HOT, WHITE, WHITE, 8, () -> {
                 cancelCountdown();
                 nextEpisode();
             });
-        row.addView(playNow, W, W);
+        row.addView(upNextPlayBtn, W, W);
         u.space(row, 10);
         TextView cancel = TvUi.tvButton(u, "Cancel", R.drawable.ic_close,
             PLATE, LINE, WHITE, WHITE, HOT, BLACK, 8, this::cancelCountdown);
@@ -289,8 +293,7 @@ public final class TvPlayerActivity extends Activity {
         upNextBanner.setVisibility(View.VISIBLE);
         handler.removeCallbacks(countdownTick);
         handler.post(countdownTick);
-        View playNow = ((LinearLayout) upNextBanner.getChildAt(2)).getChildAt(0);
-        playNow.requestFocus();
+        if (upNextPlayBtn != null) upNextPlayBtn.requestFocus();
     }
 
     private void cancelCountdown() {
@@ -395,7 +398,7 @@ public final class TvPlayerActivity extends Activity {
     }
 
     private void renderHud() {
-        if (player == null) return;
+        if (isDestroyed() || player == null) return;
         boolean p = player.getPlayWhenReady();
         playPauseBtn.setText(p ? "Pause" : "Play");
         android.graphics.drawable.Drawable dr = getDrawable(p ? R.drawable.ic_pause : R.drawable.ic_play).mutate();

@@ -61,21 +61,31 @@ public final class TvMainActivity extends Activity {
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(BG);
-        TvUi.unclip(root);
+        root.setClipChildren(true);
+        root.setClipToPadding(true);
 
         LinearLayout shell = u.stack(true);
-        TvUi.unclip(shell);
+        shell.setClipChildren(true);
+        shell.setClipToPadding(true);
         buildRail();
+        rail.setElevation(u.d(24));
         shell.addView(rail, u.d(84), M);
+
+        FrameLayout contentClip = new FrameLayout(this);
+        contentClip.setBackgroundColor(BG);
+        contentClip.setClipChildren(true);
+        contentClip.setClipToPadding(true);
 
         contentScroll = new ScrollView(this);
         contentScroll.setVerticalScrollBarEnabled(false);
         contentScroll.setFillViewport(true);
-        TvUi.unclip(contentScroll);
+        contentScroll.setClipChildren(true);
+        contentScroll.setClipToPadding(true);
 
         contentColumn = u.stack(false);
-        TvUi.unclip(contentColumn);
-        u.pad(contentColumn, 24, 18, 28, 36);
+        contentColumn.setClipChildren(true);
+        contentColumn.setClipToPadding(false);
+        u.pad(contentColumn, 20, 18, 28, 36);
 
         providerBar = u.stack(true);
         TvUi.unclip(providerBar);
@@ -83,16 +93,19 @@ public final class TvMainActivity extends Activity {
         u.space(contentColumn, 14);
 
         heroHost = new FrameLayout(this);
-        TvUi.unclip(heroHost);
+        heroHost.setClipChildren(true);
+        heroHost.setClipToPadding(false);
         contentColumn.addView(heroHost, M, u.d(282));
         u.space(contentColumn, 22);
 
         shelvesBox = u.stack(false);
-        TvUi.unclip(shelvesBox);
+        shelvesBox.setClipChildren(true);
+        shelvesBox.setClipToPadding(false);
         contentColumn.addView(shelvesBox, M, W);
 
         contentScroll.addView(contentColumn, M, W);
-        shell.addView(contentScroll, new LinearLayout.LayoutParams(0, M, 1));
+        contentClip.addView(contentScroll, M, M);
+        shell.addView(contentClip, new LinearLayout.LayoutParams(0, M, 1));
         root.addView(shell, M, M);
 
         buildLoadingOverlay();
@@ -105,12 +118,27 @@ public final class TvMainActivity extends Activity {
         loadCurrent(false);
     }
 
+    private String lastViewingSig = "";
+
+    private String viewingSignature() {
+        StringBuilder sb = new StringBuilder();
+        for (Viewing.Mark m : viewing.unfinished()) {
+            sb.append(Viewing.key(m.media())).append(':').append(m.position()).append(';');
+        }
+        sb.append('|').append(viewing.hidden.size()).append(':').append(viewing.hidden.hashCode());
+        return sb.toString();
+    }
+
     @Override protected void onResume() {
         super.onResume();
         TvUi.immersive(this);
         viewing = new Viewing(this);
-        Page cached = cache.get(cacheKey(selectedProvider, selectedSection));
-        if (cached != null) renderShelves(cached);
+        String sig = viewingSignature();
+        if (!sig.equals(lastViewingSig)) {
+            lastViewingSig = sig;
+            Page cached = cache.get(cacheKey(selectedProvider, selectedSection));
+            if (cached != null) renderShelves(cached);
+        }
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -122,6 +150,9 @@ public final class TvMainActivity extends Activity {
         loadingOverlay = new FrameLayout(this);
         loadingOverlay.setBackgroundColor(0xAA000000);
         loadingOverlay.setVisibility(View.GONE);
+        loadingOverlay.setClickable(true);
+        loadingOverlay.setFocusable(true);
+        loadingOverlay.setElevation(u.d(40));
         LinearLayout card = u.stack(false);
         card.setGravity(Gravity.CENTER);
         card.setBackground(u.roundStroke(PLATE, LINE, 1f, 14));
@@ -138,7 +169,7 @@ public final class TvMainActivity extends Activity {
     private void buildRail() {
         rail = u.stack(false);
         rail.setGravity(Gravity.CENTER_HORIZONTAL);
-        rail.setBackground(u.roundStroke(0xF508080C, 0x1AFFFFFF, 0.8f, 0));
+        rail.setBackground(u.roundStroke(0xFF08080C, 0x22FFFFFF, 0.8f, 0));
         u.pad(rail, 8, 18, 8, 18);
 
         TextView brand = u.label("N", 20, WHITE, true);
@@ -238,6 +269,7 @@ public final class TvMainActivity extends Activity {
         }
         selectedSection = section;
         heroIndex = 0;
+        contentScroll.scrollTo(0, 0);
         updateRailHighlight();
         renderProviders();
         loadCurrent(false);
@@ -252,7 +284,7 @@ public final class TvMainActivity extends Activity {
             try {
                 List<Integer> found = service.providers();
                 handler.post(() -> {
-                    if (isDestroyed() || found.isEmpty()) return;
+                    if (isDestroyed() || found.isEmpty() || found.equals(providers)) return;
                     providers = found;
                     renderProviders();
                 });
@@ -315,11 +347,12 @@ public final class TvMainActivity extends Activity {
     }
 
     private void renderPage(Page page, boolean focusPlay) {
-        renderHero(page, focusPlay);
+        lastViewingSig = viewingSignature();
+        renderHero(page, focusPlay ? 0 : -1);
         renderShelves(page);
     }
 
-    private void renderHero(Page page, boolean focusPlay) {
+    private void renderHero(Page page, int focusTarget) {
         heroHost.removeAllViews();
         List<Item> featured = page.featured();
         if (featured.isEmpty()) return;
@@ -391,19 +424,20 @@ public final class TvMainActivity extends Activity {
             0xCC1C1C24, 0x55FFFFFF, WHITE, WHITE, HOT, BLACK, 8, () -> TvUi.openDetails(this, item));
         actions.addView(detailsBtn, u.d(134), W);
 
+        TextView prevBtn = null, nextBtn = null;
         if (featured.size() > 1) {
             u.space(actions, 18);
-            TextView prev = TvUi.tvButton(u, "‹", 0, 0x9916161C, 0x33FFFFFF, WHITE, WHITE, HOT, BLACK, 20, () -> {
+            prevBtn = TvUi.tvButton(u, "‹", 0, 0x9916161C, 0x33FFFFFF, WHITE, WHITE, HOT, BLACK, 20, () -> {
                 heroIndex = (heroIndex - 1 + featured.size()) % featured.size();
-                renderHero(page, false);
+                renderHero(page, 1);
             });
-            prev.setMinWidth(u.d(40));
-            u.pad(prev, 10, 6);
-            actions.addView(prev, u.d(42), u.d(40));
+            prevBtn.setMinWidth(u.d(40));
+            u.pad(prevBtn, 10, 6);
+            actions.addView(prevBtn, u.d(42), u.d(40));
             u.space(actions, 6);
-            TextView nextBtn = TvUi.tvButton(u, "›", 0, 0x9916161C, 0x33FFFFFF, WHITE, WHITE, HOT, BLACK, 20, () -> {
+            nextBtn = TvUi.tvButton(u, "›", 0, 0x9916161C, 0x33FFFFFF, WHITE, WHITE, HOT, BLACK, 20, () -> {
                 heroIndex = (heroIndex + 1) % featured.size();
-                renderHero(page, false);
+                renderHero(page, 2);
             });
             nextBtn.setMinWidth(u.d(40));
             u.pad(nextBtn, 10, 6);
@@ -416,7 +450,9 @@ public final class TvMainActivity extends Activity {
         u.layer(banner, info, M, W, Gravity.BOTTOM | Gravity.START);
         heroHost.addView(banner, M, M);
 
-        if (focusPlay) playBtn.requestFocus();
+        if (focusTarget == 0) playBtn.requestFocus();
+        else if (focusTarget == 1 && prevBtn != null) prevBtn.requestFocus();
+        else if (focusTarget == 2 && nextBtn != null) nextBtn.requestFocus();
 
         if (extra == null && (item.title().isEmpty() || item.summary().isEmpty() || item.meta().isEmpty())) {
             String dKey = Viewing.key(item);
@@ -431,7 +467,7 @@ public final class TvMainActivity extends Activity {
                             && heroIndex < current.featured().size()
                             && Viewing.key(current.featured().get(heroIndex)).equals(dKey)
                             && !heroHost.hasFocus()) {
-                            renderHero(current, false);
+                            renderHero(current, -1);
                         }
                     });
                 } catch (Exception ignored) {}
@@ -469,6 +505,7 @@ public final class TvMainActivity extends Activity {
                 u.pad(holder, 0, 6, 14, 10);
 
                 LinearLayout card = u.stack(false);
+                card.setTag("card");
                 TvUi.unclip(card);
                 FrameLayout media = new FrameLayout(TvMainActivity.this);
                 ImageView art = TvUi.tvCover(u, 10);
@@ -504,8 +541,7 @@ public final class TvMainActivity extends Activity {
             }
             @Override public void onBindViewHolder(RecyclerView.ViewHolder h, int pos) {
                 Viewing.Mark m = marks.get(pos);
-                View holder = h.itemView;
-                LinearLayout card = (LinearLayout) ((ViewGroup) holder).getChildAt(0);
+                LinearLayout card = h.itemView.findViewWithTag("card");
                 ImageView art = card.findViewWithTag("art");
                 View ring = card.findViewWithTag("ring");
                 FrameLayout stripBox = card.findViewWithTag("strip");
@@ -523,6 +559,7 @@ public final class TvMainActivity extends Activity {
                             .setTitle("Remove from Continue watching?")
                             .setPositiveButton("Remove", (d, i) -> {
                                 viewing.removeSeries(m.parent());
+                                lastViewingSig = viewingSignature();
                                 Page p = cache.get(cacheKey(selectedProvider, selectedSection));
                                 if (p != null) renderShelves(p);
                             })
@@ -547,7 +584,7 @@ public final class TvMainActivity extends Activity {
 
         TextView title = u.label(heading, 16, WHITE, true);
         shelvesBox.addView(title, M, W);
-        u.space(shelvesBox, 8);
+        u.space(shelvesBox, 6);
 
         RecyclerView rv = horizontalList();
         rv.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -555,21 +592,22 @@ public final class TvMainActivity extends Activity {
             @Override public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int type) {
                 FrameLayout slot = new FrameLayout(TvMainActivity.this);
                 TvUi.unclip(slot);
-                int slotW = cardW + u.d(ranked ? 36 : 12);
+                int slotW = cardW + u.d(ranked ? 44 : 12);
                 slot.setLayoutParams(new RecyclerView.LayoutParams(slotW, W));
-                u.pad(slot, 0, 8, 12, 12);
+                u.pad(slot, 2, 10, 12, 12);
 
                 LinearLayout rowBox = u.stack(true);
                 rowBox.setGravity(Gravity.BOTTOM);
                 TvUi.unclip(rowBox);
 
-                TextView rank = u.label("", 48, 0xFF1A1A24, true);
+                TextView rank = u.label("", 44, 0xFF1A1A24, true);
                 rank.setShadowLayer(4, 0, 0, 0xCCFFFFFF);
                 rank.setTag("rank");
                 rank.setVisibility(View.GONE);
                 rowBox.addView(rank, W, W);
 
                 LinearLayout card = u.stack(false);
+                card.setTag("card");
                 TvUi.unclip(card);
                 FrameLayout imgBox = new FrameLayout(TvMainActivity.this);
                 ImageView art = TvUi.tvCover(u, 9);
@@ -594,9 +632,8 @@ public final class TvMainActivity extends Activity {
             }
             @Override public void onBindViewHolder(RecyclerView.ViewHolder h, int pos) {
                 Item item = items.get(pos);
-                LinearLayout rowBox = (LinearLayout) ((ViewGroup) h.itemView).getChildAt(0);
-                TextView rank = rowBox.findViewWithTag("rank");
-                LinearLayout card = (LinearLayout) rowBox.getChildAt(1);
+                TextView rank = h.itemView.findViewWithTag("rank");
+                LinearLayout card = h.itemView.findViewWithTag("card");
                 ImageView art = card.findViewWithTag("art");
                 View ring = card.findViewWithTag("ring");
                 TextView name = card.findViewWithTag("name");
@@ -611,7 +648,7 @@ public final class TvMainActivity extends Activity {
                 TvUi.loadArtIfChanged(u, art, item.art(), false);
                 name.setText(item.title());
                 name.setVisibility(item.title().isEmpty() ? View.GONE : View.VISIBLE);
-                TvUi.focusCard(u, card, ring, 1.08f, 9, WHITE, () -> TvUi.openDetails(TvMainActivity.this, item));
+                TvUi.focusCard(u, card, ring, 1.07f, 9, WHITE, () -> TvUi.openDetails(TvMainActivity.this, item));
                 card.setOnKeyListener((v, code, ev) -> {
                     if (ev.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_MENU) {
                         showItemMenu(item);
@@ -622,7 +659,7 @@ public final class TvMainActivity extends Activity {
             }
         });
         shelvesBox.addView(rv, M, W);
-        u.space(shelvesBox, 16);
+        u.space(shelvesBox, 14);
     }
 
     private RecyclerView horizontalList() {
@@ -630,8 +667,9 @@ public final class TvMainActivity extends Activity {
         rv.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
         rv.setItemAnimator(null);
         rv.setNestedScrollingEnabled(false);
-        TvUi.unclip(rv);
-        u.pad(rv, 4, 2, 24, 2);
+        rv.setClipChildren(true);
+        rv.setClipToPadding(false);
+        u.pad(rv, 8, 10, 24, 12);
         return rv;
     }
 
@@ -646,6 +684,7 @@ public final class TvMainActivity extends Activity {
                     Toast.makeText(this, liked ? "Removed from My List" : "Saved to My List", Toast.LENGTH_SHORT).show();
                 } else {
                     viewing.feedback(item, false);
+                    lastViewingSig = viewingSignature();
                     Page p = cache.get(cacheKey(selectedProvider, selectedSection));
                     if (p != null) renderShelves(p);
                 }
@@ -658,6 +697,7 @@ public final class TvMainActivity extends Activity {
             .setMessage("Remove watch progress, My List likes, and hidden titles from this Fire Stick / TV?")
             .setPositiveButton("Reset", (d, i) -> {
                 viewing.clear();
+                lastViewingSig = viewingSignature();
                 Page p = cache.get(cacheKey(selectedProvider, selectedSection));
                 if (p != null) renderShelves(p);
                 Toast.makeText(this, "History cleared", Toast.LENGTH_SHORT).show();
